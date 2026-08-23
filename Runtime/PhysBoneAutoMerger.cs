@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using VRC.SDKBase;
 
@@ -38,5 +38,8 @@ namespace PsenY7.VRCPhysBoneMerger
         public bool IgnoreEndpointPosition = false;
         public bool IgnoreCurves = false;
         public bool DeduplicateColliders = true;
+
+        [Tooltip("排除列表：拖入不参与合并的动骨对象或衣物根节点")]
+        public System.Collections.Generic.List<Transform> ExcludeTransforms = new System.Collections.Generic.List<Transform>();
     }
 }

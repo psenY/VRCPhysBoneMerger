@@ -80,6 +80,16 @@ namespace PsenY7.VRCPhysBoneMerger
                 serializedObject.FindProperty("DeduplicateColliders"),
                 new GUIContent(PhysBoneLocalization.Tr("自动去重碰撞体", "Deduplicate Colliders")));
 
+            EditorGUILayout.Space(2);
+            var excludeProp = serializedObject.FindProperty("ExcludeTransforms");
+            if (excludeProp != null)
+            {
+                EditorGUILayout.PropertyField(
+                    excludeProp,
+                    new GUIContent(PhysBoneLocalization.Tr("🚫 排除列表 (不合并的对象/服装)", "🚫 Exclude Transforms")),
+                    true);
+            }
+
             serializedObject.ApplyModifiedProperties();
 
             EditorGUILayout.Space(4);

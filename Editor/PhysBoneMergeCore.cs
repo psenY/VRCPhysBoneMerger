@@ -49,6 +49,9 @@ namespace PsenY7.VRCPhysBoneMerger
                 // Safety: must have compatible rootTransform (null or pointing to self)
                 if (!HasMergeCompatibleRootTransform(bone)) continue;
 
+                // Safety: check exclusion list
+                if (IsExcluded(bone.transform, config.ExcludeTransforms)) continue;
+
                 Transform parent = bone.transform.parent;
                 if (parent == null) continue;
 
@@ -206,6 +209,18 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
+            // Critical Orientation & Angle Limit Cone Alignment Check:
+            // If angle limits or limits are active, sibling bones with mirrored or mismatched rest orientations
+            // MUST NOT be merged under one component, otherwise the opposite side will flip 180° into the air!
+            if (left.limitType != VRCPhysBoneBase.LimitType.None || left.maxAngleX > 0 || left.maxAngleZ > 0)
+            {
+                float rotDiff = Quaternion.Angle(left.transform.localRotation, right.transform.localRotation);
+                float maxAngle = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ? 1.0f :
+                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ? 5.0f :
+                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Balanced ? 15.0f : 30.0f;
+                if (rotDiff > maxAngle) return false;
+            }
+
             // Filters & Interactions
             if (!ComparePanelField(left.collisionFilter, right.collisionFilter)) return false;
             if (!ComparePanelField(left.grabFilter, right.grabFilter)) return false;
@@ -237,6 +252,17 @@ namespace PsenY7.VRCPhysBoneMerger
         private static bool HasMergeCompatibleRootTransform(VRCPhysBone bone)
         {
             return bone != null && (bone.rootTransform == null || bone.rootTransform == bone.transform);
+        }
+
+        private static bool IsExcluded(Transform t, List<Transform> excluded)
+        {
+            if (t == null || excluded == null || excluded.Count == 0) return false;
+            for (int i = 0; i < excluded.Count; i++)
+            {
+                var ex = excluded[i];
+                if (ex != null && (t == ex || t.IsChildOf(ex))) return true;
+            }
+            return false;
         }
 
         private static bool ComparePanelField<T>(T a, T b)
