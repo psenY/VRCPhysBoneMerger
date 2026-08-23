@@ -209,17 +209,26 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
-            // 🧠 Smart Mirrored Isolation (v1.2.5)
-            // By extracting "Left" and "Right" from bone names, we can completely prevent
-            // mirrored limit cones (e.g. Cardigan_L vs Cardigan_R) from sharing a single component.
-            // This also naturally groups Skirt_L with Skirt_L, Skirt_R with Skirt_R, perfectly preserving symmetry.
-            if (config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
-                config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict)
+            // 🧠 Smart Mirrored Isolation (v1.2.6)
+            // Most Left/Right bones (like skirts or twin tails) CAN be safely merged if they use 
+            // simple symmetric Angle limits. They natively evaluate perfectly in VRChat.
+            // We should ONLY isolate Left vs Right if they use "Directional Physics" (offsets, hinges, falloff)
+            // that would break if forced to share a single coordinate space.
+            bool hasDirectionalPhysics = left.limitRotation != Vector3.zero ||
+                                         left.endpointPosition != Vector3.zero ||
+                                         left.gravityFalloff > 0 ||
+                                         ((int)left.limitType) == 2 || // Hinge
+                                         ((int)left.limitType) == 3 || // Polar
+                                         ((int)left.multiChildType) == 1 || // First
+                                         ((int)left.multiChildType) == 2;   // Average
+
+            if (hasDirectionalPhysics && (config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
+                                          config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict))
             {
                 int sideA = GetBoneSide(left.name);
                 int sideB = GetBoneSide(right.name);
-                // If they are not exactly the same side (e.g. Left vs Right, or Left vs Center), isolate them!
-                if (sideA != sideB) return false;
+                // If they have directional offsets, merging Left with Right will cause curling/flipping!
+                if (sideA != 0 && sideB != 0 && sideA != sideB) return false;
             }
 
             // ⚠️ Orientation Check Removed: 
