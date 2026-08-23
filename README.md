@@ -76,6 +76,8 @@
 
 - 🦴 **[VRCPhysBoneMerger](https://github.com/psenY/VRCPhysBoneMerger)**：专为 VRChat 设计的非破坏性动骨自动合并与优化组件。
 - 📦 **[VRCPackageInspector](https://github.com/psenY/VRCPackageInspector)**：UnityPackage 极速免导入资源与动骨分析器。
+- 👗 **[VRCFuryBlendShapeLinkHelper](https://github.com/psenY/VRCFuryBlendShapeLinkHelper)**：智能 VRCFury 形态键连线与绑定工具。
+- 🗂️ **[VRCNDMenuManager](https://github.com/psenY/VRCNDMenuManager)**：基于 NDMF 的 VRChat 非破坏性菜单与改模向导管理器。
 - 🌐 **[psenY7's VPM Listing](https://pseny.github.io/vpm-repository/)**：VRChat 创作者插件与工具统一订阅源。
 
 ---
