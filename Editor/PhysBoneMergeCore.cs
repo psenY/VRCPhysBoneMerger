@@ -219,7 +219,7 @@ namespace PsenY7.VRCPhysBoneMerger
             // In Balanced/Aggressive, we only block it if angle limits are explicitly active.
             bool enforceOrientationMatch = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
                                            config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ||
-                                           left.limitType != VRCPhysBoneBase.LimitType.None || 
+                                           ((int)left.limitType) != 0 || 
                                            left.maxAngleX > 0 || left.maxAngleZ > 0;
 
             if (enforceOrientationMatch)
