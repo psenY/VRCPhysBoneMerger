@@ -209,14 +209,13 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
-            // 🧠 Smart Mirrored Isolation (v1.2.6)
+            // 🧠 Smart Mirrored Isolation (v1.2.7)
             // Most Left/Right bones (like skirts or twin tails) CAN be safely merged if they use 
             // simple symmetric Angle limits. They natively evaluate perfectly in VRChat.
-            // We should ONLY isolate Left vs Right if they use "Directional Physics" (offsets, hinges, falloff)
-            // that would break if forced to share a single coordinate space.
+            // We should ONLY isolate Left vs Right if they use strict "Directional Physics" 
+            // (like LimitRotation cone offsets, Hinge axes) that break when sharing a single coordinate space.
+            // Note: gravityFalloff and endpointPosition are safely evaluated in local bone space, so they don't break!
             bool hasDirectionalPhysics = left.limitRotation != Vector3.zero ||
-                                         left.endpointPosition != Vector3.zero ||
-                                         left.gravityFalloff > 0 ||
                                          ((int)left.limitType) == 2 || // Hinge
                                          ((int)left.limitType) == 3 || // Polar
                                          ((int)left.multiChildType) == 1 || // First
@@ -400,9 +399,14 @@ namespace PsenY7.VRCPhysBoneMerger
                     if (useUndo) Undo.RegisterCreatedObjectUndo(holder, "Merge PhysBones");
 
                     holder.transform.SetParent(cluster.Parent, false);
-                    holder.transform.localPosition = prime.transform.localPosition;
-                    holder.transform.localRotation = prime.transform.localRotation;
-                    holder.transform.localScale = prime.transform.localScale;
+                    // 🚨 CRITICAL FIX (v1.2.7): 
+                    // Never copy prime's local transform! Copying prime's rotation/scale skews the component space.
+                    // If prime has a negative scale or rotated axes, mirroring children under it causes erratic PB physics (curling up).
+                    // By making the holder purely Identity, it perfectly simulates placing a single PB on the common parent (e.g. Chest/Hips),
+                    // which is exactly how manual merging works and avoids all coordinate distortion!
+                    holder.transform.localPosition = Vector3.zero;
+                    holder.transform.localRotation = Quaternion.identity;
+                    holder.transform.localScale = Vector3.one;
                     holder.transform.SetSiblingIndex(prime.transform.GetSiblingIndex());
 
                     VRCPhysBone merged = useUndo ? Undo.AddComponent<VRCPhysBone>(holder) : holder.AddComponent<VRCPhysBone>();
