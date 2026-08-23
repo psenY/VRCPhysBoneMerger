@@ -209,8 +209,22 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
+            // 🧠 Smart Mirrored Isolation (v1.2.5)
+            // By extracting "Left" and "Right" from bone names, we can completely prevent
+            // mirrored limit cones (e.g. Cardigan_L vs Cardigan_R) from sharing a single component.
+            // This also naturally groups Skirt_L with Skirt_L, Skirt_R with Skirt_R, perfectly preserving symmetry.
+            if (config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
+                config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict)
+            {
+                int sideA = GetBoneSide(left.name);
+                int sideB = GetBoneSide(right.name);
+                // If they are not exactly the same side (e.g. Left vs Right, or Left vs Center), isolate them!
+                if (sideA != sideB) return false;
+            }
+
             // ⚠️ Orientation Check Removed: 
             // We cannot mathematically block different localRotations because circular skirts and hair 
+
             // are radially distributed and naturally have 0~180 degree rotation differences!
             // If we block them, skirts and hair will not merge. 
             // For edge cases like mirrored cardigan limits, users should use the ExcludeTransforms list.
@@ -530,6 +544,21 @@ namespace PsenY7.VRCPhysBoneMerger
                 return $"{name0}_Group_Merged";
             }
             return $"{prefix}_Merged";
+        }
+
+        /// <summary>
+        /// Classifies a bone into a side based on naming conventions. 
+        /// Returns 1 for Left, 2 for Right, 0 for Center/Unknown.
+        /// </summary>
+        private static int GetBoneSide(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return 0;
+            // Match patterns like "_L", "_Left", ".L", " Left", "-L" at the end of string or surrounded by delimiters
+            if (System.Text.RegularExpressions.Regex.IsMatch(name, @"(^|_|\.| |-)(l|left)($|_|\.| |-)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return 1;
+            if (System.Text.RegularExpressions.Regex.IsMatch(name, @"(^|_|\.| |-)(r|right)($|_|\.| |-)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return 2;
+            return 0;
         }
     }
 }
