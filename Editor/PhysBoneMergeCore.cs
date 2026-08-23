@@ -209,15 +209,24 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
-            // Critical Orientation & Angle Limit Cone Alignment Check:
-            // If angle limits or limits are active, sibling bones with mirrored or mismatched rest orientations
-            // MUST NOT be merged under one component, otherwise the opposite side will flip 180° into the air!
-            if (left.limitType != VRCPhysBoneBase.LimitType.None || left.maxAngleX > 0 || left.maxAngleZ > 0)
+            // 🚨 Critical Orientation & Angle Limit Cone Alignment Check 🚨
+            // Mirrored bones (e.g. Left vs Right clothing/hair) often have opposite local rotations.
+            // Merging them into a single component space distorts multiChild limits, angle limits, and gravity bounds!
+            float rotDiff = Quaternion.Angle(left.transform.localRotation, right.transform.localRotation);
+            
+            // In UltraStrict and Strict, we NEVER merge bones with mismatched orientations (even if limits are disabled)
+            // to completely prevent any mirroring/symmetry physics distortion.
+            // In Balanced/Aggressive, we only block it if angle limits are explicitly active.
+            bool enforceOrientationMatch = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
+                                           config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ||
+                                           left.limitType != VRCPhysBoneBase.LimitType.None || 
+                                           left.maxAngleX > 0 || left.maxAngleZ > 0;
+
+            if (enforceOrientationMatch)
             {
-                float rotDiff = Quaternion.Angle(left.transform.localRotation, right.transform.localRotation);
-                float maxAngle = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ? 1.0f :
+                float maxAngle = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ? 0.5f :
                                  config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ? 5.0f :
-                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Balanced ? 15.0f : 30.0f;
+                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Balanced ? 20.0f : 45.0f;
                 if (rotDiff > maxAngle) return false;
             }
 
