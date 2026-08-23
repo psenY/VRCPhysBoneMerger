@@ -209,26 +209,12 @@ namespace PsenY7.VRCPhysBoneMerger
             if (left.limitType != right.limitType) return false;
             if (left.multiChildType != right.multiChildType) return false;
 
-            // 🚨 Critical Orientation & Angle Limit Cone Alignment Check 🚨
-            // Mirrored bones (e.g. Left vs Right clothing/hair) often have opposite local rotations.
-            // Merging them into a single component space distorts multiChild limits, angle limits, and gravity bounds!
-            float rotDiff = Quaternion.Angle(left.transform.localRotation, right.transform.localRotation);
-            
-            // In UltraStrict and Strict, we NEVER merge bones with mismatched orientations (even if limits are disabled)
-            // to completely prevent any mirroring/symmetry physics distortion.
-            // In Balanced/Aggressive, we only block it if angle limits are explicitly active.
-            bool enforceOrientationMatch = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ||
-                                           config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ||
-                                           ((int)left.limitType) != 0 || 
-                                           left.maxAngleX > 0 || left.maxAngleZ > 0;
+            // ⚠️ Orientation Check Removed: 
+            // We cannot mathematically block different localRotations because circular skirts and hair 
+            // are radially distributed and naturally have 0~180 degree rotation differences!
+            // If we block them, skirts and hair will not merge. 
+            // For edge cases like mirrored cardigan limits, users should use the ExcludeTransforms list.
 
-            if (enforceOrientationMatch)
-            {
-                float maxAngle = config.Strategy == PhysBoneAutoMerger.MergeStrategy.UltraStrict ? 0.5f :
-                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Strict ? 5.0f :
-                                 config.Strategy == PhysBoneAutoMerger.MergeStrategy.Balanced ? 20.0f : 45.0f;
-                if (rotDiff > maxAngle) return false;
-            }
 
             // Filters & Interactions
             if (!ComparePanelField(left.collisionFilter, right.collisionFilter)) return false;
