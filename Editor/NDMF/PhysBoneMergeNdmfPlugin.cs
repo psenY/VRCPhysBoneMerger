@@ -22,7 +22,12 @@ namespace PsenY7.VRCPhysBoneMerger.NDMF
                 .Run("Merge compatible PhysBones", ctx =>
                 {
                     if (ctx == null || ctx.AvatarRootObject == null) return;
-                    PhysBoneBuildHook.ProcessAvatar(ctx.AvatarRootObject, "NDMF BuildPhase.Optimizing");
+                    bool ok = PhysBoneBuildHook.ProcessAvatar(ctx.AvatarRootObject, "NDMF BuildPhase.Optimizing");
+                    if (!ok)
+                    {
+                        throw new System.InvalidOperationException(
+                            $"[VRC PhysBone Merger] Failed while merging PhysBones on \"{ctx.AvatarRootObject.name}\". See Console for details.");
+                    }
                 });
         }
     }

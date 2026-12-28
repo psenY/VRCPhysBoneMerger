@@ -558,5 +558,101 @@ namespace PsenY7.VRCPhysBoneMerger.Tests
             Assert.IsTrue(outer.ignoreTransforms.Contains(innerRoot));
             Assert.IsNotNull(inner);
         }
+
+        // 14. Scale Magnitude Compatibility vs Parent
+        [Test]
+        public void ScaleMath_BlocksMagnitudeMismatchWithParentWhenRadiusActive()
+        {
+            var avatar = CreateAvatarRoot();
+            var hips = CreateChild(avatar.transform, "Hips");
+            hips.localScale = Vector3.one;
+            var a = CreateChild(hips, "Sleeve_1");
+            var b = CreateChild(hips, "Sleeve_2");
+            a.localScale = new Vector3(2f, 2f, 2f);
+            b.localScale = new Vector3(2f, 2f, 2f);
+            AddDefaultPhysBone(a).radius = 0.05f;
+            AddDefaultPhysBone(b).radius = 0.05f;
+
+            Assert.IsFalse(PhysBoneScaleMath.HaveCompatibleScaleMagnitude(a, hips, 0.001f));
+            var merger = AddMerger(avatar);
+            var scan = PhysBoneMergeCore.ScanDetailed(avatar, merger);
+            Assert.AreEqual(0, scan.Clusters.Count);
+            Assert.AreEqual(MergeSkipReason.ScaleMismatchWithParent, scan.SkippedBones[a.GetComponent<VRCPhysBone>()]);
+        }
+
+        // 15. AnimatorOverrideController Unwrapping
+        [Test]
+        public void AnimationAnalyzer_UnwrapsAnimatorOverrideController()
+        {
+            var avatar = CreateAvatarRoot();
+            var hips = CreateChild(avatar.transform, "Hips");
+            var a = AddDefaultPhysBone(CreateChild(hips, "Tail_A"));
+            var b = AddDefaultPhysBone(CreateChild(hips, "Tail_B"));
+            a.parameter = "TailWag";
+            b.parameter = "TailWag";
+
+            var baseAc = CreateTempController("FX_BaseForOverride");
+            baseAc.AddParameter("TailWag_Angle", AnimatorControllerParameterType.Float);
+            var aoc = new AnimatorOverrideController(baseAc);
+            _cleanupObjects.Add(aoc);
+
+            var desc = avatar.AddComponent<VRCAvatarDescriptor>();
+            desc.customizeAnimationLayers = true;
+            desc.baseAnimationLayers = new VRCAvatarDescriptor.CustomAnimLayer[5];
+            for (int i = 0; i < 5; i++)
+            {
+                desc.baseAnimationLayers[i] = new VRCAvatarDescriptor.CustomAnimLayer
+                {
+                    type = (VRCAvatarDescriptor.AnimLayerType)i,
+                    isDefault = true
+                };
+            }
+            desc.baseAnimationLayers[4].type = VRCAvatarDescriptor.AnimLayerType.FX;
+            desc.baseAnimationLayers[4].isDefault = false;
+            desc.baseAnimationLayers[4].animatorController = aoc;
+
+            var report = PhysBoneAnimationAnalyzer.Analyze(avatar);
+            Assert.IsTrue(report.IsPhysBoneParameterReferenced("TailWag"));
+
+            var merger = AddMerger(avatar);
+            Assert.AreEqual(0, PhysBoneMergeCore.Scan(avatar, merger).Count);
+        }
+
+        // 16. First-Fit Decreasing Bin-Packing Split
+        [Test]
+        public void Engine_BinPacksOversizedSiblingsInsteadOfDroppingOrphans()
+        {
+            var avatar = CreateAvatarRoot();
+            var hips = CreateChild(avatar.transform, "Hips");
+
+            int[] lengths = { 130, 130, 50, 50 };
+            for (int c = 0; c < lengths.Length; c++)
+            {
+                Transform root = CreateChild(hips, $"Strand_{c}");
+                AddDefaultPhysBone(root);
+                Transform curr = root;
+                for (int d = 1; d < lengths[c]; d++)
+                    curr = CreateChild(curr, $"S_{d}");
+            }
+
+            var merger = AddMerger(avatar);
+            merger.MaxTransformsPerComponent = 200;
+
+            var clusters = PhysBoneMergeCore.Scan(avatar, merger);
+            // FFD packs into [130, 50] (181 <= 200) and [130, 50] (181 <= 200)
+            Assert.AreEqual(2, clusters.Count);
+            Assert.AreEqual(2, clusters[0].BoneCount);
+            Assert.AreEqual(2, clusters[1].BoneCount);
+            Assert.LessOrEqual(clusters[0].EstimatedTransformCount, 200);
+            Assert.LessOrEqual(clusters[1].EstimatedTransformCount, 200);
+        }
+
+        // 17. Null/Empty Cluster Resilience
+        [Test]
+        public void Engine_HandlesNullClustersWithoutThrowing()
+        {
+            var list = new List<MergeCluster> { null, new MergeCluster { Parent = null } };
+            Assert.AreEqual(0, PhysBoneMergeCore.ExecuteMerge(list, true, useUndo: false));
+        }
     }
 }

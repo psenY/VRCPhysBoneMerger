@@ -128,7 +128,18 @@ namespace PsenY7.VRCPhysBoneMerger
                 for (int i = remaining.Count - 1; i >= 0; i--)
                 {
                     var candidate = remaining[i];
-                    if (PhysBoneCompatibilityAnalyzer.AreCompatible(primary, candidate, settings, animReport, allRoots))
+                    // Check against ALL existing members to prevent 2 * NumericTolerance transitive drift
+                    bool compatibleWithAll = true;
+                    for (int g = 0; g < group.Count; g++)
+                    {
+                        if (!PhysBoneCompatibilityAnalyzer.AreCompatible(group[g], candidate, settings, animReport, allRoots))
+                        {
+                            compatibleWithAll = false;
+                            break;
+                        }
+                    }
+
+                    if (compatibleWithAll)
                     {
                         group.Add(candidate);
                         remaining.RemoveAt(i);
@@ -156,41 +167,65 @@ namespace PsenY7.VRCPhysBoneMerger
             int maxTransforms,
             Dictionary<VRCPhysBone, MergeSkipReason> skippedOut)
         {
-            var chunks = new List<SplitChunk>();
-            var current = new SplitChunk();
-
+            // First-Fit Decreasing bin packing avoids dropping large items (e.g. [130, 130, 50, 50] -> [130+50], [130+50])
+            var sizedItems = new List<(VRCPhysBone Bone, List<Transform> Affected, int Cost)>(group.Count);
             for (int i = 0; i < group.Count; i++)
             {
                 var pb = group[i];
                 if (pb == null) continue;
-
                 var affected = PhysBoneSdkAccess.CollectAffectedTransforms(pb, allRoots);
                 int cost = PhysBoneSdkAccess.CountAffectedTransforms(pb, allRoots);
-
-                // If a single PhysBone already exceeds maxTransforms - 1 (leaving no room for parent),
-                // skip merging it so we never breach VRChat's transform limit.
                 if (cost + 1 > maxTransforms)
                 {
                     if (skippedOut != null) skippedOut[pb] = MergeSkipReason.ExceedsTransformLimit;
                     continue;
                 }
-
-                if (current.Bones.Count > 0 && current.TotalCount + cost > maxTransforms)
-                {
-                    if (current.Bones.Count >= 2)
-                        chunks.Add(current);
-                    current = new SplitChunk();
-                }
-
-                current.Bones.Add(pb);
-                current.AffectedTransforms.AddRange(affected);
-                current.TotalCount += cost;
+                sizedItems.Add((pb, affected, cost));
             }
 
-            if (current.Bones.Count >= 2)
-                chunks.Add(current);
+            sizedItems.Sort((a, b) =>
+            {
+                int cmp = b.Cost.CompareTo(a.Cost);
+                if (cmp != 0) return cmp;
+                return a.Bone.transform.GetSiblingIndex().CompareTo(b.Bone.transform.GetSiblingIndex());
+            });
 
-            return chunks;
+            var openChunks = new List<SplitChunk>();
+            for (int i = 0; i < sizedItems.Count; i++)
+            {
+                var item = sizedItems[i];
+                SplitChunk target = null;
+                for (int c = 0; c < openChunks.Count; c++)
+                {
+                    if (openChunks[c].TotalCount + item.Cost <= maxTransforms)
+                    {
+                        target = openChunks[c];
+                        break;
+                    }
+                }
+
+                if (target == null)
+                {
+                    target = new SplitChunk();
+                    openChunks.Add(target);
+                }
+
+                target.Bones.Add(item.Bone);
+                target.AffectedTransforms.AddRange(item.Affected);
+                target.TotalCount += item.Cost;
+            }
+
+            var finalChunks = new List<SplitChunk>();
+            for (int c = 0; c < openChunks.Count; c++)
+            {
+                if (openChunks[c].Bones.Count >= 2)
+                {
+                    openChunks[c].Bones.Sort((a, b) => a.transform.GetSiblingIndex().CompareTo(b.transform.GetSiblingIndex()));
+                    finalChunks.Add(openChunks[c]);
+                }
+            }
+
+            return finalChunks;
         }
 
         public static MergeExecutionReport ExecuteMergeDetailed(
@@ -203,8 +238,19 @@ namespace PsenY7.VRCPhysBoneMerger
             var report = new MergeExecutionReport();
             if (clusters == null || clusters.Count == 0) return report;
 
-            // Step 1: Resolve holder container outside the bone subtrees so ZERO existing bones are reparented!
-            Transform holderContainer = ResolveHolderContainer(avatarRoot, clusters[0].Parent, useUndo);
+            // Step 1: Find first valid parent before resolving holder container (prevents NRE on null entries)
+            Transform firstParent = null;
+            for (int i = 0; i < clusters.Count; i++)
+            {
+                if (clusters[i] != null && clusters[i].Parent != null && clusters[i].SiblingBones != null && clusters[i].SiblingBones.Count >= 2)
+                {
+                    firstParent = clusters[i].Parent;
+                    break;
+                }
+            }
+            if (firstParent == null) return report;
+
+            Transform holderContainer = ResolveHolderContainer(avatarRoot, firstParent, useUndo);
 
             // Step 2: Mirror ignoreOtherPhysBones into explicit ignoreTransforms across ALL avatar PhysBones
             // BEFORE destroying any source VRCPhysBone components.

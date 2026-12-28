@@ -24,7 +24,8 @@ namespace PsenY7.VRCPhysBoneMerger
         HasConstraint,
         ParentAnimatedOrConstrained,
         ExceedsTransformLimit,
-        HasNonConstantCurvesUnderPromotion
+        HasNonConstantCurvesUnderPromotion,
+        ScaleMismatchWithParent
     }
 
     public sealed class MergeSettings

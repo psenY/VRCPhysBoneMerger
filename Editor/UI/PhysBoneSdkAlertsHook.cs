@@ -19,6 +19,7 @@ namespace PsenY7.VRCPhysBoneMerger
         private static Label _alertTextLabel;
         private static Texture2D _infoBadgeTexture;
         private static double _lastCheckTime;
+        private static double _checkInterval = 1.0;
         private static double _lastScanTime;
         private static bool _scanDirty = true;
         private static string _cachedMessage = string.Empty;
@@ -79,6 +80,7 @@ namespace PsenY7.VRCPhysBoneMerger
         private static void OnSdkPanelEnabled(object sender, EventArgs e)
         {
             _scanDirty = true;
+            _checkInterval = 1.0;
             EditorApplication.delayCall += SafeTryAttachBanner;
         }
 
@@ -86,7 +88,7 @@ namespace PsenY7.VRCPhysBoneMerger
         {
             if (_hookFailed) return;
             double now = EditorApplication.timeSinceStartup;
-            if (now - _lastCheckTime < 1.0) return;
+            if (now - _lastCheckTime < _checkInterval) return;
             _lastCheckTime = now;
 
             SafeTryAttachBanner();
@@ -105,6 +107,7 @@ namespace PsenY7.VRCPhysBoneMerger
                 {
                     _alertRowElement = null;
                     _alertTextLabel = null;
+                    _checkInterval = 1.0;
                     return;
                 }
 
@@ -112,7 +115,14 @@ namespace PsenY7.VRCPhysBoneMerger
                 if (panel == null || panel.rootVisualElement == null) return;
 
                 VisualElement targetContainer = FindReviewAlertsContainer(panel.rootVisualElement);
-                if (targetContainer == null) return;
+                if (targetContainer == null)
+                {
+                    // Exponential backoff while user is on non-Builder tabs (Auth/Settings)
+                    _checkInterval = Math.Min(5.0, _checkInterval * 1.5);
+                    return;
+                }
+
+                _checkInterval = 1.0;
 
                 if (_alertRowElement != null && _alertRowElement.parent != targetContainer)
                 {

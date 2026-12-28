@@ -27,9 +27,16 @@ namespace PsenY7.VRCPhysBoneMerger
             bool useUndo = false)
         {
             GameObject avatarRoot = null;
-            if (clusters != null && clusters.Count > 0 && clusters[0]?.Parent != null)
+            if (clusters != null)
             {
-                avatarRoot = clusters[0].Parent.root.gameObject;
+                for (int i = 0; i < clusters.Count; i++)
+                {
+                    if (clusters[i]?.Parent != null)
+                    {
+                        avatarRoot = clusters[i].Parent.root.gameObject;
+                        break;
+                    }
+                }
             }
             return PhysBoneMergeEngine.ExecuteMergeDetailed(
                 avatarRoot,

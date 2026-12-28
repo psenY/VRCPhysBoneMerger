@@ -8,10 +8,13 @@ namespace PsenY7.VRCPhysBoneMerger
     /// <summary>
     /// Guards against double execution when both NDMF BuildPhase.Optimizing
     /// and VRChat SDK IVRCSDKPreprocessAvatarCallback run on the same avatar build.
+    /// Automatically schedules per-avatar cleanup on the next Editor tick so subsequent
+    /// EditMode builds of the same avatar are never permanently blocked.
     /// </summary>
     public static class PhysBoneBuildGuard
     {
         private static readonly HashSet<int> ProcessedAvatarIds = new HashSet<int>();
+        private static bool _clearScheduled;
 
         static PhysBoneBuildGuard()
         {
@@ -33,13 +36,32 @@ namespace PsenY7.VRCPhysBoneMerger
         }
 
         /// <summary>
-        /// Atomically marks the avatar instance as processed.
+        /// Atomically marks the avatar instance as processed for the current build pass.
         /// Returns true if this caller won the right to process it; false if already processed.
         /// </summary>
-        public static bool TryMarkProcessed(GameObject avatarRoot)
+        public static bool TryMarkProcessed(GameObject avatarRoot, bool autoClearNextTick = true)
         {
             if (avatarRoot == null) return false;
-            return ProcessedAvatarIds.Add(avatarRoot.GetInstanceID());
+            bool added = ProcessedAvatarIds.Add(avatarRoot.GetInstanceID());
+            if (added && autoClearNextTick)
+            {
+                ScheduleClear();
+            }
+            return added;
+        }
+
+        private static void ScheduleClear()
+        {
+            if (_clearScheduled) return;
+            _clearScheduled = true;
+            EditorApplication.delayCall += () =>
+            {
+                _clearScheduled = false;
+                if (!EditorApplication.isCompiling && !EditorApplication.isUpdating)
+                {
+                    ProcessedAvatarIds.Clear();
+                }
+            };
         }
 
         public static void ClearAvatar(GameObject avatarRoot)
@@ -51,6 +73,7 @@ namespace PsenY7.VRCPhysBoneMerger
         public static void Reset()
         {
             ProcessedAvatarIds.Clear();
+            _clearScheduled = false;
         }
     }
 }

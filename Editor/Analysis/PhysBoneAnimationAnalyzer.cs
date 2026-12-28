@@ -67,10 +67,12 @@ namespace PsenY7.VRCPhysBoneMerger
             {
                 if (controller == null) continue;
 
-                // Collect referenced parameter names from AnimatorController layers/transitions/blendtrees
-                if (controller is AnimatorController ac)
+                // Collect referenced parameter names from AnimatorController layers/transitions/blendtrees/drivers
+                // Unwrap AnimatorOverrideController chains safely
+                var unwrapped = UnwrapController(controller);
+                if (unwrapped != null)
                 {
-                    CollectControllerParameters(ac, report.ReferencedParameterNames);
+                    CollectControllerParameters(unwrapped, report.ReferencedParameterNames);
                 }
 
                 // Collect all clips
@@ -144,6 +146,21 @@ namespace PsenY7.VRCPhysBoneMerger
             }
         }
 
+        private static AnimatorController UnwrapController(RuntimeAnimatorController controller)
+        {
+            var seen = new HashSet<RuntimeAnimatorController>();
+            var curr = controller;
+            while (curr != null && seen.Add(curr))
+            {
+                if (curr is AnimatorController ac) return ac;
+                if (curr is AnimatorOverrideController aoc)
+                    curr = aoc.runtimeAnimatorController;
+                else
+                    break;
+            }
+            return null;
+        }
+
         private static void TraverseStateMachine(
             AnimatorStateMachine sm,
             HashSet<string> target,
@@ -151,11 +168,20 @@ namespace PsenY7.VRCPhysBoneMerger
         {
             if (sm == null || !visited.Add(sm)) return;
 
+            CollectBehaviourParameters(sm.behaviours, target);
+
+            var entryTransitions = sm.entryTransitions;
+            if (entryTransitions != null)
+            {
+                for (int i = 0; i < entryTransitions.Length; i++)
+                    CollectTransitionBaseConditions(entryTransitions[i], target);
+            }
+
             var anyTransitions = sm.anyStateTransitions;
             if (anyTransitions != null)
             {
                 for (int i = 0; i < anyTransitions.Length; i++)
-                    CollectTransitionConditions(anyTransitions[i], target);
+                    CollectTransitionBaseConditions(anyTransitions[i], target);
             }
 
             var states = sm.states;
@@ -166,11 +192,13 @@ namespace PsenY7.VRCPhysBoneMerger
                     var state = states[i].state;
                     if (state == null) continue;
 
+                    CollectBehaviourParameters(state.behaviours, target);
+
                     var transitions = state.transitions;
                     if (transitions != null)
                     {
                         for (int t = 0; t < transitions.Length; t++)
-                            CollectTransitionConditions(transitions[t], target);
+                            CollectTransitionBaseConditions(transitions[t], target);
                     }
 
                     if (!string.IsNullOrEmpty(state.speedParameter)) target.Add(state.speedParameter);
@@ -191,13 +219,31 @@ namespace PsenY7.VRCPhysBoneMerger
             }
         }
 
-        private static void CollectTransitionConditions(AnimatorStateTransition transition, HashSet<string> target)
+        private static void CollectTransitionBaseConditions(AnimatorTransitionBase transition, HashSet<string> target)
         {
             if (transition == null || transition.conditions == null) return;
             for (int i = 0; i < transition.conditions.Length; i++)
             {
                 string param = transition.conditions[i].parameter;
                 if (!string.IsNullOrEmpty(param)) target.Add(param);
+            }
+        }
+
+        private static void CollectBehaviourParameters(StateMachineBehaviour[] behaviours, HashSet<string> target)
+        {
+            if (behaviours == null) return;
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                if (behaviours[i] is VRCAvatarParameterDriver driver && driver.parameters != null)
+                {
+                    for (int p = 0; p < driver.parameters.Count; p++)
+                    {
+                        var prm = driver.parameters[p];
+                        if (prm == null) continue;
+                        if (!string.IsNullOrEmpty(prm.name)) target.Add(prm.name);
+                        if (!string.IsNullOrEmpty(prm.source)) target.Add(prm.source);
+                    }
+                }
             }
         }
 

@@ -72,6 +72,14 @@ namespace PsenY7.VRCPhysBoneMerger
             if (PhysBoneSdkAccess.HasAnyConstraintInChain(bone))
                 return MergeSkipReason.HasConstraint;
 
+            // Promoting rootTransform to parent changes effective world radius / endpoint if parent scale differs
+            if (!PhysBoneScaleMath.HaveCompatibleScaleParity(bone.transform, parent))
+                return MergeSkipReason.ScaleMismatchWithParent;
+
+            bool scaleSensitive = Mathf.Abs(bone.radius) > 1e-6f || bone.endpointPosition != Vector3.zero;
+            if (scaleSensitive && !PhysBoneScaleMath.HaveCompatibleScaleMagnitude(bone.transform, parent, settings.NumericTolerance))
+                return MergeSkipReason.ScaleMismatchWithParent;
+
             // Curve depth-shift protection when promoting rootTransform up to common parent
             if (!settings.AllowRootPromotionWithCurves
                 && settings.Strategy != PhysBoneAutoMerger.MergeStrategy.Aggressive
@@ -116,8 +124,8 @@ namespace PsenY7.VRCPhysBoneMerger
                     return false;
             }
 
-            // 4. Mathematical negative-scale / lossyScale sign parity
-            if (!PhysBoneScaleMath.HaveCompatibleScaleParity(left.transform, right.transform))
+            // 4. Mathematical negative-scale sign parity & magnitude compatibility
+            if (!PhysBoneScaleMath.HaveCompatibleScale(left.transform, right.transform, settings.NumericTolerance))
                 return false;
 
             float numTol = settings.NumericTolerance;

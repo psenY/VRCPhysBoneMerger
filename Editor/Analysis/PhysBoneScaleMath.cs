@@ -51,6 +51,27 @@ namespace PsenY7.VRCPhysBoneMerger
         }
 
         /// <summary>
+        /// Checks that effective PhysBone scale magnitudes match within tolerance,
+        /// preventing radius or endpointPosition distortion when promoting rootTransform.
+        /// </summary>
+        public static bool HaveCompatibleScaleMagnitude(Transform a, Transform b, float tolerance = 0.001f)
+        {
+            if (a == null || b == null) return false;
+            float sa = GetEffectivePhysBoneScale(a);
+            float sb = GetEffectivePhysBoneScale(b);
+            float allowed = Mathf.Max(1e-5f, tolerance) * Mathf.Max(1f, Mathf.Max(sa, sb));
+            return Mathf.Abs(sa - sb) <= allowed;
+        }
+
+        /// <summary>
+        /// Checks both sign parity and effective scale magnitude compatibility.
+        /// </summary>
+        public static bool HaveCompatibleScale(Transform a, Transform b, float tolerance = 0.001f)
+        {
+            return HaveCompatibleScaleParity(a, b) && HaveCompatibleScaleMagnitude(a, b, tolerance);
+        }
+
+        /// <summary>
         /// Effective uniform PhysBone scale factor matching VRChat/AAO max(|lossyScale|).
         /// </summary>
         public static float GetEffectivePhysBoneScale(Transform t)
