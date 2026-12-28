@@ -57,10 +57,12 @@ namespace PsenY7.VRCPhysBoneMerger
             EditorApplication.delayCall += () =>
             {
                 _clearScheduled = false;
-                if (!EditorApplication.isCompiling && !EditorApplication.isUpdating)
+                if (EditorApplication.isCompiling || EditorApplication.isUpdating)
                 {
-                    ProcessedAvatarIds.Clear();
+                    ScheduleClear();
+                    return;
                 }
+                ProcessedAvatarIds.Clear();
             };
         }
 

@@ -110,10 +110,17 @@ namespace PsenY7.VRCPhysBoneMerger
                     new GUIContent(PhysBoneLocalization.Tr("Custom 自定义", "Custom", "Custom (カスタム)"))
                 };
 
-                EditorGUILayout.Popup(
-                    _strategyProp,
-                    labels,
-                    new GUIContent(PhysBoneLocalization.Tr("合并策略", "Merge Strategy", "統合戦略")));
+                EditorGUI.showMixedValue = _strategyProp.hasMultipleDifferentValues;
+                EditorGUI.BeginChangeCheck();
+                int nextStrategy = EditorGUILayout.Popup(
+                    new GUIContent(PhysBoneLocalization.Tr("合并策略", "Merge Strategy", "統合戦略")),
+                    _strategyProp.enumValueIndex,
+                    labels);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    _strategyProp.enumValueIndex = nextStrategy;
+                }
+                EditorGUI.showMixedValue = false;
 
                 if (!_strategyProp.hasMultipleDifferentValues &&
                     _strategyProp.enumValueIndex == (int)PhysBoneAutoMerger.MergeStrategy.Custom)

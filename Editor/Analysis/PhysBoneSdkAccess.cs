@@ -86,7 +86,6 @@ namespace PsenY7.VRCPhysBoneMerger
                     return (true, true);
                 case VRCPhysBoneBase.AdvancedBool.Other:
                 default:
-                    if (filter == null) return (false, false);
                     return (filter.allowSelf, filter.allowOthers);
             }
         }
