@@ -1,0 +1,28 @@
+{
+    "name": "pseny7.vrc.physbone-merger.NDMF",
+    "rootNamespace": "PsenY7.VRCPhysBoneMerger.NDMF",
+    "references": [
+        "pseny7.vrc.physbone-merger",
+        "pseny7.vrc.physbone-merger.Editor",
+        "nadena.dev.ndmf"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "PSENY7_NDMF_AVAILABLE"
+    ],
+    "versionDefines": [
+        {
+            "name": "nadena.dev.ndmf",
+            "expression": "1.4.0",
+            "define": "PSENY7_NDMF_AVAILABLE"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -1,4 +1,4 @@
-﻿name: Build and Publish Release
+name: Build and Publish Release
 
 on:
   push:
@@ -21,17 +21,36 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           VERSION="${TAG_NAME#v}"
-          echo "tag=${TAG_NAME}" >> $GITHUB_OUTPUT
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate package.json
+        run: |
+          python3 -c '
+          import json, pathlib, sys
+          raw = pathlib.Path("package.json").read_bytes()
+          assert not raw.startswith(b"\xef\xbb\xbf"), "package.json must not contain UTF-8 BOM"
+          data = json.loads(raw.decode("utf-8"))
+          assert data.get("name") == "pseny7.vrc.physbone-merger", f"Unexpected name: {data.get(\"name\")}"
+          assert data.get("license") == "GPL-3.0", f"Missing GPL-3.0 license"
+          tag_ver = "${{ steps.tag_info.outputs.version }}"
+          if tag_ver and "${{ github.event_name }}" == "push":
+              assert data.get("version") == tag_ver, f"package.json version {data.get(\"version\")} != tag {tag_ver}"
+          print("package.json valid:", data["name"], data["version"])
+          '
 
       - name: Create Package Zip
         run: |
           zip -r "pseny7.vrc.physbone-merger-${{ steps.tag_info.outputs.version }}.zip" \
             package.json \
+            package.json.meta \
             README.md \
+            README.md.meta \
             LICENSE \
             Runtime \
+            Runtime.meta \
             Editor \
+            Editor.meta \
             -x "*.git*" "*.DS_Store*"
 
       - name: Publish Release to GitHub

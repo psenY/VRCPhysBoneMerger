@@ -7,7 +7,8 @@ namespace PsenY7.VRCPhysBoneMerger
     internal enum Language
     {
         Chinese = 0,
-        English = 1
+        English = 1,
+        Japanese = 2
     }
 
     internal static class PhysBoneLocalization
@@ -16,13 +17,26 @@ namespace PsenY7.VRCPhysBoneMerger
 
         public static Language CurrentLanguage
         {
-            get => (Language)EditorPrefs.GetInt(PREF_KEY, (int)Language.Chinese);
+            get => (Language)Mathf.Clamp(EditorPrefs.GetInt(PREF_KEY, (int)Language.Chinese), 0, 2);
             set => EditorPrefs.SetInt(PREF_KEY, (int)value);
         }
 
         public static bool IsChinese => CurrentLanguage == Language.Chinese;
+        public static bool IsJapanese => CurrentLanguage == Language.Japanese;
 
-        public static string Tr(string zh, string en) => IsChinese ? zh : en;
+        public static string Tr(string zh, string en, string ja = null)
+        {
+            switch (CurrentLanguage)
+            {
+                case Language.Japanese:
+                    return !string.IsNullOrEmpty(ja) ? ja : en;
+                case Language.English:
+                    return en;
+                case Language.Chinese:
+                default:
+                    return zh;
+            }
+        }
 
         public static bool DrawLanguageSelector()
         {
@@ -30,8 +44,8 @@ namespace PsenY7.VRCPhysBoneMerger
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
-                GUILayout.Label(Tr("语言 / Language", "Language"), EditorStyles.miniLabel, GUILayout.Width(90));
-                Language next = (Language)GUILayout.Toolbar((int)cur, new[] { "中文", "English" }, GUILayout.Width(130));
+                GUILayout.Label(Tr("语言", "Language", "言語"), EditorStyles.miniLabel, GUILayout.Width(60));
+                Language next = (Language)GUILayout.Toolbar((int)cur, new[] { "中文", "EN", "日本語" }, GUILayout.Width(150));
                 if (next != cur)
                 {
                     CurrentLanguage = next;
@@ -46,7 +60,7 @@ namespace PsenY7.VRCPhysBoneMerger
 
     internal static class PhysBonePackageInfo
     {
-        private static string _cachedVersion = null;
+        private static string _cachedVersion;
 
         public static string Version
         {
@@ -63,11 +77,14 @@ namespace PsenY7.VRCPhysBoneMerger
                         return _cachedVersion;
                     }
                 }
-                catch { }
+                catch
+                {
+                    // Fall through to package.json file lookup
+                }
 
                 try
                 {
-                    string[] candidates = new string[]
+                    string[] candidates =
                     {
                         "Packages/pseny7.vrc.physbone-merger/package.json",
                         "Assets/pseny7.vrc.physbone-merger/package.json"
@@ -87,9 +104,12 @@ namespace PsenY7.VRCPhysBoneMerger
                         }
                     }
                 }
-                catch { }
+                catch
+                {
+                    // Fall through to default version
+                }
 
-                _cachedVersion = "v1.1.0";
+                _cachedVersion = "v2.0.0";
                 return _cachedVersion;
             }
         }

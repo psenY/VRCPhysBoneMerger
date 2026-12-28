@@ -1,0 +1,29 @@
+{
+    "name": "pseny7.vrc.physbone-merger.Editor.Tests",
+    "rootNamespace": "PsenY7.VRCPhysBoneMerger.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "pseny7.vrc.physbone-merger",
+        "pseny7.vrc.physbone-merger.Editor",
+        "VRC.SDKBase",
+        "VRC.SDK3A",
+        "VRC.Dynamics",
+        "VRC.SDK3.Dynamics.PhysBone"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
